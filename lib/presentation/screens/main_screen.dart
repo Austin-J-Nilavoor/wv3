@@ -15,7 +15,6 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
-  
   late PageController _pageController;
 
   @override
@@ -26,7 +25,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
-    _pageController.dispose(); 
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -37,18 +36,14 @@ class _MainScreenState extends State<MainScreen> {
     SettingsScreen(),
   ];
 
-  
   void _onTabTapped(int index) {
-    
     _pageController.jumpToPage(index);
 
-    
     setState(() {
       _currentIndex = index;
     });
   }
 
-  
   void _onPageChanged(int index) {
     setState(() {
       _currentIndex = index;
@@ -64,119 +59,54 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: _onPageChanged,
-        children: _pages,
-      ),
+    return PopScope(
+      canPop: _currentIndex == 0, // Only allow system pop if on Dashboard
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return; // If the system already handled it, do nothing
 
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: _onTabTapped,
-        type: BottomNavigationBarType.fixed,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard),
-            label: 'Dashboard',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long),
-            label: 'History',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart),
-            label: 'Reports',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
-        ],
-      ),
+        // If not on Dashboard, switch back to index 0
+        if (_currentIndex != 0) {
+          _onTabTapped(0);
+        }
+      },
 
-      floatingActionButton: FloatingActionButton(
-        onPressed: _onAddTransaction,
-        child: const Icon(Icons.add),
+      child: Scaffold(
+        body: PageView(
+          controller: _pageController,
+          onPageChanged: _onPageChanged,
+          children: _pages,
+        ),
+
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: _onTabTapped,
+          type: BottomNavigationBarType.fixed,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.dashboard),
+              label: 'Dashboard',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.receipt_long),
+              label: 'History',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bar_chart),
+              label: 'Reports',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.settings),
+              label: 'Settings',
+            ),
+          ],
+        ),
+
+        floatingActionButton: FloatingActionButton(
+          onPressed: _onAddTransaction,
+          child: const Icon(Icons.add),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     );
   }
 }
-
-// class MainScreen extends StatefulWidget {
-//   const MainScreen({super.key});
-
-//   @override
-//   State<MainScreen> createState() => _MainScreenState();
-// }
-
-// class _MainScreenState extends State<MainScreen> {
-//   int _currentIndex = 0;
-
-//   final List<Widget> _pages = const [
-//     DashboardScreen(),
-//     HistoryScreen(),
-//     ReportsScreen(),
-//     SettingsScreen(),
-//   ];
-
-//   void _onTabTapped(int index) {
-//     setState(() {
-//       _currentIndex = index;
-//     });
-//   }
-
-//   void _onAddTransaction() {
-//        Navigator.push(
-//             context,
-//             MaterialPageRoute(builder: (context) => const InputScreen()),
-//           );
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-//     return Scaffold(
-//       // 🔥 Main content
-//       body: IndexedStack(
-//         index: _currentIndex,
-//         children: _pages,
-//       ),
-
-//       // 🔥 Bottom Navigation
-//       bottomNavigationBar: BottomNavigationBar(
-//         currentIndex: _currentIndex,
-//         onTap: _onTabTapped,
-//         type: BottomNavigationBarType.fixed,
-//         items: const [
-//           BottomNavigationBarItem(
-//             icon: Icon(Icons.dashboard),
-//             label: 'Dashboard',
-//           ),
-//           BottomNavigationBarItem(
-//             icon: Icon(Icons.receipt_long),
-//             label: 'History',
-//           ),
-//           BottomNavigationBarItem(
-//             icon: Icon(Icons.bar_chart),
-//             label: 'Reports',
-//           ),
-//           BottomNavigationBarItem(
-//             icon: Icon(Icons.settings),
-//             label: 'Settings',
-//           ),
-//         ],
-//       ),
-
-//       // 🔥 FAB (Add Transaction)
-//       floatingActionButton: FloatingActionButton(
-//         onPressed: _onAddTransaction,
-//         child: const Icon(Icons.add),
-//       ),
-
-//       // Optional: center FAB
-//       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-//     );
-//   }
-// }

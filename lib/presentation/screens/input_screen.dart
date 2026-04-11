@@ -85,6 +85,8 @@ class _InputScreenState extends State<InputScreen> {
   void _saveTransaction() {
     if (!formKey.currentState!.validate()) return;
     final now = DateTime.now();
+
+    // Calculate total amount from potential comma-separated entries
     final double amount = amountController.text
         .split(',')
         .map((e) => double.tryParse(e.trim()) ?? 0)
@@ -92,7 +94,13 @@ class _InputScreenState extends State<InputScreen> {
 
     final String note = notesController.text.trim();
 
-    /// 🔥 TRANSFER LOGIC (FIXED)
+    // 1. REVERT OLD BALANCE FIRST (If Editing)
+    // We must undo the old transaction's impact before applying the new one.
+    if (isEditing && widget.editTransaction != null) {
+      _revertOldBalance(widget.editTransaction!);
+    }
+
+    // 2. APPLY NEW TRANSACTION LOGIC
     if (selectedType == TransactionType.transfer) {
       if (selectedSource == null || transferDestSource == null) {
         _showSnackBar("Select both sources");
@@ -120,17 +128,26 @@ class _InputScreenState extends State<InputScreen> {
         type: TransactionType.transfer,
       );
 
-      if (!isEditing) {
-        selectedSource!.balance -= amount;
-        transferDestSource!.balance += amount;
-        selectedSource!.lastUpdated = now;
-        transferDestSource!.lastUpdated = now;
-        selectedSource!.save();
-        transferDestSource!.save();
-      }
+      // Update balances for both accounts in a transfer
+
+      final sourceBox = Boxes.getSources();
+
+      final from = sourceBox.get(selectedSource!.id);
+      final to = sourceBox.get(transferDestSource!.id);
+
+      if (from == null || to == null) return;
+
+      from.balance -= amount;
+      to.balance += amount;
+
+      from.lastUpdated = now;
+      to.lastUpdated = now;
+
+      from.save();
+      to.save();
       Boxes.getTransactions().put(tx.id, tx);
     } else {
-      /// 🔥 NORMAL TX
+      // NORMAL TRANSACTION (Income or Expense)
       if (selectedCategory == null || selectedSource == null) {
         _showSnackBar("Select category & source");
         return;
@@ -146,26 +163,33 @@ class _InputScreenState extends State<InputScreen> {
         type: selectedType,
       );
 
+      final sourceBox = Boxes.getSources();
+      final source = sourceBox.get(selectedSource!.id);
+
+if (source == null) {
+  _showSnackBar("Source not found");
+  return;
+}
       if (selectedType == TransactionType.income) {
-        selectedSource!.balance += amount;
+        source.balance += amount;
       } else {
-        selectedSource!.balance -= amount;
+        source.balance -= amount;
       }
-      selectedSource!.lastUpdated = now;
-      selectedSource!.save();
+
+      source.lastUpdated = now;
+      source.save();
       Boxes.getTransactions().put(tx.id, tx);
     }
-    if (isEditing) {
-      _revertOldBalance(widget.editTransaction!);
-    }
+
     _showSnackBar(isEditing ? "Transaction Updated!" : "Transaction Saved!");
     Navigator.pop(context);
   }
 
-  /// 🔥 FIXED REVERT LOGIC
   void _revertOldBalance(Transaction oldTx) {
     final sourceBox = Boxes.getSources();
     final now = DateTime.now();
+
+    // Fetch fresh instances to ensure we aren't using stale memory references.
     final source = sourceBox.get(oldTx.source.id);
     if (source == null) return;
 
@@ -173,22 +197,24 @@ class _InputScreenState extends State<InputScreen> {
       final dest = sourceBox.get(oldTx.destinationSource?.id);
       if (dest == null) return;
 
+      // Undo the transfer: Add back to sender, subtract from receiver.
       source.balance += oldTx.amount;
       dest.balance -= oldTx.amount;
+
       source.lastUpdated = now;
       dest.lastUpdated = now;
       source.save();
       dest.save();
-      return;
-    }
-
-    if (oldTx.type == TransactionType.income) {
-      source.balance -= oldTx.amount;
     } else {
-      source.balance += oldTx.amount;
+      // Undo normal transaction
+      if (oldTx.type == TransactionType.income) {
+        source.balance -= oldTx.amount;
+      } else {
+        source.balance += oldTx.amount;
+      }
+      source.lastUpdated = now;
+      source.save();
     }
-    source.lastUpdated = now;
-    source.save();
   }
 
   void _showSnackBar(String msg) {
@@ -269,7 +295,9 @@ class _InputScreenState extends State<InputScreen> {
                 child: TypeSelector(
                   selectedType: selectedType,
                   onChanged: (t) {
-                    if (isEditing && widget.editTransaction?.type == TransactionType.transfer) {
+                    if (isEditing &&
+                        widget.editTransaction?.type ==
+                            TransactionType.transfer) {
                       _showSnackBar("Transfer cannot be edited");
                       return;
                     }

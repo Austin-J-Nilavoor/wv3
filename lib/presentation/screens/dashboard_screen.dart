@@ -26,13 +26,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return Colors.green;
     }
     if (usage < 0.3) return Colors.blue;
-    if (usage < 0.7) return Colors.orange;
+    if (usage < 0.4) return Colors.orange;
     return Colors.red;
   }
 
   Color _getProgressColor(double usage) {
     if (usage < 0.3) return Colors.blue;
-    if (usage < 0.7) return Colors.orange;
+    if (usage < 0.4) return Colors.orange;
     return Colors.red;
   }
 
@@ -391,7 +391,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             runSpacing: 12,
             needsLongPressDraggable: true,
             onReorder: (oldIndex, newIndex) {
-              HapticFeedback.heavyImpact();
+              HapticFeedback.mediumImpact();
 
               final item = sortedSources.removeAt(oldIndex);
               sortedSources.insert(newIndex, item);

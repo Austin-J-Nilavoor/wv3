@@ -18,6 +18,13 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   ReportFilter _selectedFilter = ReportFilter.month;
   final format = NumberFormat('##,##,##0.00');
+  double _calculateTotalDebt() {
+    final sourceBox = Boxes.getSources();
+    // Filter for credit cards and sum their absolute balance (since debt is usually negative)
+    return sourceBox.values
+        .where((source) => source.isCreditCard)
+        .fold(0.0, (sum, source) => sum + source.balance.abs());
+  }
 
   DateTimeRange _customRange = DateTimeRange(
     start: DateTime.now().subtract(const Duration(days: 30)),
@@ -53,18 +60,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // _buildFilterChips(),
-                      // const SizedBox(height: 24),
                       _buildSectionTitle("Spend Trend"),
                       _buildLineChartCard(transactions),
-
                       const SizedBox(height: 32),
                       _buildSectionTitle("Category Breakdown"),
                       _buildCategoryPieCard(transactions),
-
                       const SizedBox(height: 32),
                       _buildSectionTitle("Income Sources"),
                       _buildIncomeSourceList(transactions),
+                      const SizedBox(height: 32),
+                      _buildSectionTitle("Current Liabilities"),
+                      _buildDebtCard(),
                       const SizedBox(height: 100),
                     ],
                   ),
@@ -72,6 +78,90 @@ class _ReportsScreenState extends State<ReportsScreen> {
               },
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDebtCard() {
+    final totalDebt = _calculateTotalDebt();
+    final creditSources = Boxes.getSources().values
+        .where((s) => s.isCreditCard)
+        .toList();
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                "Total Credit Card Debt",
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+              const Icon(Icons.credit_card, color: Colors.redAccent, size: 20),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "₹${format.format(totalDebt)}",
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Colors.redAccent,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Divider(),
+          const SizedBox(height: 8),
+          ...creditSources
+              .map(
+                (source) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 4,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: Color(source.colorValue),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              source.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            if (source.creditLimit != null)
+                              Text(
+                                "Limit: ₹${format.format(source.creditLimit)}",
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        "₹${format.format(source.balance.abs())}",
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
         ],
       ),
     );
@@ -98,7 +188,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         start = DateTime(now.year, now.month, 1);
         break;
       case ReportFilter.custom:
-        start = _customRange.start.subtract(  const Duration(seconds: 1));
+        start = _customRange.start.subtract(const Duration(seconds: 1));
         end = _customRange.end;
         break;
     }
